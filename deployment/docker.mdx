@@ -1,0 +1,187 @@
+---
+title: "Deploy S1 Backend with Docker and Docker Compose"
+sidebarTitle: "Docker"
+description: "Build and run S1 Backend as a Docker container using the included Dockerfile and Docker Compose configuration for production deployments."
+---
+
+Docker is the recommended way to run S1 Backend in production. The repository ships a `Dockerfile` based on `node:12-alpine` and a Docker Compose file that wires the service into an external Docker network named `DEMOSPDN`. Together they provide a reproducible, self-contained deployment with a single `docker-compose up` command.
+
+## Prerequisites
+
+Before deploying, make sure you have the following in place:
+
+- **Docker** ≥ 20.x installed and running
+- **Docker Compose** ≥ 1.29 installed
+- A completed `endpoints.json` file in the project root (see [Configuration](/configuration) for the full schema)
+
+<Warning>
+  `endpoints.json` must exist in the project root **before** you build the image. The Dockerfile copies the entire working directory into the container with `ADD . /pdn_s1_backend`, so a missing file means the container will start without any provider configuration.
+</Warning>
+
+---
+
+## Building the Image
+
+The `Dockerfile` at the project root defines a single-stage build on top of the official Node.js 12 Alpine image. It installs dependencies with Yarn, cleans the cache, and exposes the port declared by the `PORT` environment variable.
+
+<CodeGroup>
+
+```dockerfile Dockerfile
+FROM node:12-alpine
+MAINTAINER Sergio Rodríguez <sergio.rdzsg@gmail.com>
+ADD . /pdn_s1_backend
+WORKDIR /pdn_s1_backend
+RUN yarn add global yarn \
+&& yarn install \
+&& yarn cache clean
+EXPOSE ${PORT}
+CMD ["yarn", "start"]
+```
+
+</CodeGroup>
+
+To build the image manually, run the following command from the project root, substituting your desired port number:
+
+```bash
+docker build \
+  --build-arg PORT=3101 \
+  -t pdn-s1-backend:latest \
+  .
+```
+
+<Note>
+  The `Dockerfile` is based on `node:12-alpine` to keep the image footprint small. The `PORT` environment variable must be available at both **build time** (for the `EXPOSE` instruction) and **runtime** (for `bin/www` to bind the HTTP server). When using Docker Compose, the variable is read from your shell environment or a `.env` file automatically.
+</Note>
+
+---
+
+## Running with Docker Compose
+
+The included `docker-compose.yml` builds and runs the `api` service, maps the container port to the same host port, and joins the service to a pre-existing external Docker network called `DEMOSPDN`.
+
+<CodeGroup>
+
+```yaml docker-compose.yml
+version: '3'
+services:
+  api:
+    build:
+      context: ./
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - ${PORT}:${PORT}
+
+networks:
+  default:
+    external:
+      name: DEMOSPDN
+```
+
+</CodeGroup>
+
+### External network — DEMOSPDN
+
+The compose file declares `DEMOSPDN` as an **external** network, meaning Docker Compose will not create it automatically. You must create it once on the host before bringing the stack up:
+
+```bash
+docker network create DEMOSPDN
+```
+
+If the network already exists (for example, because other PDN services are already running), you can skip this step.
+
+### Starting the stack
+
+Set the `PORT` variable in your shell (or in a `.env` file at the project root — see [Environment Variables](/deployment/environment)) and run:
+
+```bash
+PORT=3101 docker-compose up -d
+```
+
+The `-d` flag runs the stack in detached mode. Docker Compose will build the image if it has not been built yet and then start the `api` container with `restart: always`, so the service will come back automatically after a host reboot.
+
+---
+
+## Verifying the Deployment
+
+Once the container is running, confirm the API is responding:
+
+```bash
+curl -s http://localhost:3101/
+```
+
+Expected response:
+
+```json
+{"title":"API del Sistema 1","version":"1.0"}
+```
+
+If you receive a connection error, check the container logs:
+
+```bash
+docker-compose logs -f api
+```
+
+---
+
+## Stopping the Service
+
+To bring the stack down gracefully:
+
+```bash
+docker-compose down
+```
+
+This stops and removes the containers. The `DEMOSPDN` network is external, so Docker Compose will not remove it — other services sharing the network will not be affected.
+
+---
+
+## Full Deployment Sequence
+
+<Steps>
+  <Step title="Create the external Docker network">
+    Run this once on the host. Skip if `DEMOSPDN` already exists.
+
+    ```bash
+    docker network create DEMOSPDN
+    ```
+  </Step>
+
+  <Step title="Prepare configuration files">
+    Copy the environment template and fill in your values:
+
+    ```bash
+    cp .env.example .env
+    ```
+
+    Ensure `endpoints.json` is present in the project root with all provider credentials populated. See [Configuration](/configuration) for the required schema.
+  </Step>
+
+  <Step title="Build and start the service">
+    ```bash
+    PORT=3101 docker-compose up -d
+    ```
+
+    Docker Compose will build the `pdn-s1-backend` image and start the `api` container in the background.
+  </Step>
+
+  <Step title="Verify the API is healthy">
+    ```bash
+    curl -s http://localhost:3101/
+    ```
+
+    You should see:
+
+    ```json
+    {"title":"API del Sistema 1","version":"1.0"}
+    ```
+  </Step>
+
+  <Step title="Tail the logs (optional)">
+    ```bash
+    docker-compose logs -f api
+    ```
+
+    Press `Ctrl+C` to stop following.
+  </Step>
+</Steps>

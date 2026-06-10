@@ -1,0 +1,158 @@
+---
+title: "POST /v1/summary — Multi-Provider Record Count"
+sidebarTitle: "POST /v1/summary"
+description: "POST /v1/summary fans queries out to all matching providers in parallel and returns record counts and pagination metadata per provider. Supports filtering by government level or institution."
+---
+
+The `/v1/summary` endpoint fans a query out to all matching providers simultaneously and returns a summary of how many records each provider holds for the given search criteria. Because the gateway issues all upstream requests in parallel via `Promise.all`, response time is bounded by the slowest individual provider rather than the sum of all providers. This endpoint is designed for displaying aggregate totals across the federation — for example, showing how many asset declaration records each state-level system holds for a given public servant's name. Each upstream call uses `page=1` and `pageSize=1` internally so that only record counts (pagination metadata) are returned, not full record payloads.
+
+## Endpoint
+
+```
+POST /v1/summary
+Content-Type: application/json
+```
+
+No caller authentication is required.
+
+## Request Body
+
+<ParamField body="nivel_gobierno" type="string">
+  Filter the set of queried providers by government level. Accepted values: `"federal"`, `"estatal"`, or `"municipal"`. Mutually exclusive with `institucion` — if both are provided, `institucion` takes precedence.
+</ParamField>
+
+<ParamField body="institucion" type="object">
+  Restrict the query to a single named provider. When present, this field takes precedence over `nivel_gobierno`.
+
+  <Expandable title="institucion fields">
+    <ParamField body="supplier_id" type="string" required>
+      The unique identifier of the target provider. Must match a `supplier_id` from `GET /v1/providers`.
+    </ParamField>
+
+    <ParamField body="nombre" type="string" required>
+      The institution name forwarded to the provider as the `institucionDependencia` query filter.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="nombres" type="string">
+  Filter by the given names of the public servant whose records are being sought.
+</ParamField>
+
+<ParamField body="primerApellido" type="string">
+  Filter by the public servant's first (paternal) surname.
+</ParamField>
+
+<ParamField body="segundoApellido" type="string">
+  Filter by the public servant's second (maternal) surname.
+</ParamField>
+
+### Filter Precedence
+
+When choosing which providers to query, the endpoint applies the following priority order:
+
+1. **`institucion`** — if present, only the provider whose `supplier_id` matches is queried.
+2. **`nivel_gobierno`** — if present (and `institucion` is absent), only providers whose `levels` array includes the specified value are queried.
+3. **No filter** — if neither field is provided, all configured providers are queried.
+
+The internal upstream query always uses `page=1` and `pageSize=1` (summary mode). Name filters (`nombres`, `primerApellido`, `segundoApellido`) are forwarded to every selected provider.
+
+## Example Request
+
+<CodeGroup>
+```bash cURL
+curl -X POST http://localhost:3101/v1/summary \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nivel_gobierno": "estatal",
+    "nombres": "Juan"
+  }'
+```
+
+```json Request Body
+{
+  "nivel_gobierno": "estatal",
+  "nombres": "Juan"
+}
+```
+</CodeGroup>
+
+## Response
+
+Returns HTTP `200 OK` with a JSON array containing one element per queried provider. Each element is either a successful summary or an inline error object.
+
+### Successful Provider Entry
+
+```json Example — Successful Entry
+[
+  {
+    "supplier_id": "EDOMEX",
+    "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
+    "levels": ["estatal"],
+    "pagination": { "totalRows": 42, "page": 1, "pageSize": 1 },
+    "results": []
+  }
+]
+```
+
+<ResponseField name="supplier_id" type="string">
+  Unique identifier of the provider that produced this summary entry.
+</ResponseField>
+
+<ResponseField name="supplier_name" type="string">
+  Human-readable name of the provider institution.
+</ResponseField>
+
+<ResponseField name="levels" type="array of strings">
+  Government levels associated with this provider (e.g., `["estatal"]`).
+</ResponseField>
+
+<ResponseField name="pagination" type="object">
+  Pagination metadata returned by the upstream provider.
+
+  <Expandable title="pagination fields">
+    <ResponseField name="totalRows" type="number">
+      Total number of records matching the query at this provider.
+    </ResponseField>
+
+    <ResponseField name="page" type="number">
+      The page number returned (always `1` in summary mode).
+    </ResponseField>
+
+    <ResponseField name="pageSize" type="number">
+      The page size used (always `1` in summary mode).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="results" type="array">
+  Record payload from the upstream provider. In summary mode this is typically an empty array or a single-item array, since only counts are needed.
+</ResponseField>
+
+### Provider Error Entry
+
+When an individual upstream provider fails, its entry in the response array is replaced with an error object instead of raising an HTTP 500 for the whole request.
+
+```json Example — Provider Error Entry
+[
+  {
+    "supplier_id": "EDOMEX",
+    "supplier_name": "...",
+    "levels": ["estatal"],
+    "error": "Algo salió mal.",
+    "totalRows": "No disponible"
+  }
+]
+```
+
+<ResponseField name="error" type="string">
+  Human-readable error message. Always `"Algo salió mal."` for provider-level failures.
+</ResponseField>
+
+<ResponseField name="totalRows" type="string">
+  Set to `"No disponible"` when the provider could not be reached or returned an error.
+</ResponseField>
+
+<Note>
+  Provider-level errors are returned **inline** within the response array — they do not cause the gateway to return an HTTP 500. The outer HTTP response is always `200 OK` as long as the gateway itself is healthy. Callers should inspect each array element for the presence of an `error` field to detect individual provider failures.
+</Note>

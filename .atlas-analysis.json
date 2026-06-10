@@ -1,0 +1,83 @@
+{
+  "projectType": "api-service",
+  "projectName": "S1 Backend",
+  "projectDescription": "A Node.js/Express REST API gateway that aggregates and proxies asset declaration data from multiple government anti-corruption system providers (Sistema 1 of the Plataforma Digital Nacional de México).",
+  "theme": "luma",
+  "primaryColor": "#1A6BCC",
+  "lightColor": "#3B8EF0",
+  "darkColor": "#0F4A99",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker",
+              "deployment/environment"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/providers"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api-reference/endpoints/health",
+              "api-reference/endpoints/providers",
+              "api-reference/endpoints/summary",
+              "api-reference/endpoints/search",
+              "api-reference/endpoints/logger"
+            ]
+          },
+          {
+            "group": "Data Models",
+            "pages": [
+              "api-reference/models/endpoint-config",
+              "api-reference/models/query-parameters",
+              "api-reference/models/responses"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Aggregates asset declaration data from multiple government data providers",
+    "OAuth2 password-grant token acquisition per provider",
+    "Cross-provider summary queries with filtering by government level or institution",
+    "Paginated, filterable, and sortable search across a single provider",
+    "CORS-enabled REST API built on Express.js",
+    "Docker and Docker Compose support for containerized deployment",
+    "Configurable endpoints via an external JSON file (endpoints.json)",
+    "Structured logging with log4js"
+  ],
+  "publicApiSurface": [
+    "GET /",
+    "GET /v1/providers",
+    "POST /v1/summary",
+    "POST /v1/search",
+    "POST /v1/logger",
+    "fetchData(endpoint, options) — internal data-fetch helper",
+    "fetchEntities(endpoint) — internal entity-list helper",
+    "getToken(endpoint) — OAuth2 token acquisition helper"
+  ]
+}

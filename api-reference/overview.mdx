@@ -1,0 +1,134 @@
+---
+title: "S1 Backend REST API Reference Overview"
+sidebarTitle: "Overview"
+description: "S1 Backend exposes five REST endpoints for querying aggregated asset declaration data. All endpoints use JSON. No API key is required from callers."
+---
+
+S1 Backend exposes a JSON REST API over HTTP that acts as a gateway to Mexico's Plataforma Digital Nacional (PDN) Sistema 1. Clients do not need to authenticate — the gateway handles OAuth 2.0 internally against each configured provider on every request. All request and response bodies are JSON.
+
+## Base URL
+
+The server listens on the port defined by the `PORT` environment variable, which defaults to `3000` (the `.env.example` file uses `3101`). No path prefix is required — routes are mounted directly at the root.
+
+```
+http://<host>:<PORT>
+```
+
+**Example:**
+
+```
+http://localhost:3101
+```
+
+## Authentication
+
+Callers send **no authentication headers**. S1 Backend manages all provider credentials internally.
+
+On every outbound request to a provider, the gateway performs the OAuth 2.0 **password grant** flow:
+
+1. Posts `grant_type=password` along with `username`, `password`, `client_id`, `client_secret` (and optionally `scope`) to the provider's `token_url`.
+2. The request uses HTTP **Basic Auth** with `client_id` and `client_secret` as credentials.
+3. The resulting `access_token` is attached as a `Bearer` token in the `Authorization` header of the subsequent data request.
+
+<Note>
+  Tokens are **not cached**. A fresh token is acquired from the provider on every inbound API call. Credentials are stored server-side in `endpoints.json` and are never exposed to callers.
+</Note>
+
+## Endpoints Summary
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/` | Returns the API title and version string |
+| `GET` | `/v1/providers` | Lists all configured data providers |
+| `POST` | `/v1/summary` | Returns record counts fanned out across matching providers |
+| `POST` | `/v1/search` | Paginated declaration search against one specific provider |
+| `POST` | `/v1/logger` | Ingests an array of client-side log events |
+
+## Request Format
+
+All `POST` requests must send a `Content-Type: application/json` header and a JSON body. `GET` requests have no body.
+
+```http
+POST /v1/search HTTP/1.1
+Host: localhost:3101
+Content-Type: application/json
+
+{
+  "supplier_id": "EDOMEX",
+  "page": 1,
+  "pageSize": 10
+}
+```
+
+## Response Format
+
+All responses are JSON. Successful responses return HTTP **200**. Error responses use HTTP **500** with one of these body shapes:
+
+```json
+{ "error": "<message>" }
+```
+
+```json
+{ "error": { "status": 401, "statusText": "Unauthorized" } }
+```
+
+<Warning>
+  Individual provider failures inside `/v1/summary` do **not** cause a 500 response. Instead, the failed provider entry includes `"error": "Algo salió mal."` and `"totalRows": "No disponible"` in the summary array, while other providers' results are still returned.
+</Warning>
+
+## CORS
+
+CORS is enabled globally via the `cors` middleware applied to all routes. All origins are permitted — no explicit allow-list is configured.
+
+## Pagination
+
+Both `/v1/search` and `/v1/summary` accept `page` and `pageSize` fields in the request body to control pagination.
+
+| Endpoint | Default `page` | Default `pageSize` |
+|----------|---------------|-------------------|
+| `POST /v1/search` | `1` | `10` |
+| `POST /v1/summary` | `1` | `1` |
+
+<Tip>
+  `/v1/summary` uses `pageSize: 1` by default because it is only interested in the total record count (`pagination.totalRows`) returned by each provider — not the full result set. Use `/v1/search` when you need actual declaration records.
+</Tip>
+
+## Explore Endpoints
+
+<CardGroup cols={2}>
+  <Card
+    title="Health Check"
+    icon="heart-pulse"
+    href="/api-reference/endpoints/health"
+  >
+    `GET /` — Verify the gateway is running and retrieve the API version.
+  </Card>
+  <Card
+    title="Providers"
+    icon="server"
+    href="/api-reference/endpoints/providers"
+  >
+    `GET /v1/providers` — List all configured government data suppliers.
+  </Card>
+  <Card
+    title="Summary"
+    icon="chart-bar"
+    href="/api-reference/endpoints/summary"
+  >
+    `POST /v1/summary` — Fan out a query and retrieve record counts from multiple providers simultaneously.
+  </Card>
+  <Card
+    title="Search"
+    icon="magnifying-glass"
+    href="/api-reference/endpoints/search"
+  >
+    `POST /v1/search` — Run a paginated, filterable search against one specific provider.
+  </Card>
+  <Card
+    title="Logger"
+    icon="file-lines"
+    href="/api-reference/endpoints/logger"
+  >
+    `POST /v1/logger` — Forward client-side log events to the server log.
+  </Card>
+</CardGroup>

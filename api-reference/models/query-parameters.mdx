@@ -1,0 +1,194 @@
+---
+title: "Query and Sort Parameters for /v1/search"
+sidebarTitle: "Query Parameters"
+description: "Reference for all field-level filters and sort options accepted by POST /v1/search, including nested employment and property range parameters."
+---
+
+`POST /v1/search` accepts a `query` object and an optional `sort` object in the request body. Before forwarding the request to the provider, the gateway runs two middleware functions — `createQuery` and `createOrder` — that map the flat input fields supplied by the client into the nested structure that provider APIs expect. This page documents every field those functions recognise.
+
+## Query Fields
+
+Query fields are passed inside the `query` key of the request body. Any field whose value is `null`, `undefined`, an empty string `""`, or the string `"0"` is silently ignored and will not be forwarded to the provider.
+
+### Top-Level Fields
+
+<ParamField body="id" type="string">
+  Record identifier. Targets a specific declaration record when known.
+</ParamField>
+
+<ParamField body="nombres" type="string">
+  Given names of the public servant. Partial matches may be supported depending
+  on the provider's search implementation.
+</ParamField>
+
+<ParamField body="primerApellido" type="string">
+  First (paternal) surname of the public servant.
+</ParamField>
+
+<ParamField body="segundoApellido" type="string">
+  Second (maternal) surname of the public servant.
+</ParamField>
+
+<ParamField body="escolaridadNivel" type="string">
+  Highest education level attained by the public servant (e.g. `"licenciatura"`,
+  `"maestría"`, `"doctorado"`).
+</ParamField>
+
+### Employment Fields (`datosEmpleoCargoComision`)
+
+The following fields are grouped under `datosEmpleoCargoComision` in the query
+forwarded to the provider. Supply them as flat keys on the `query` object — the
+gateway nests them automatically.
+
+<Expandable title="datosEmpleoCargoComision fields">
+  <ParamField body="nombreEntePublico" type="string">
+    Name of the public entity or institution where the servant is employed.
+  </ParamField>
+
+  <ParamField body="entidadFederativa" type="string">
+    Federal state (entidad federativa) in which the position is held.
+  </ParamField>
+
+  <ParamField body="municipioAlcaldia" type="string">
+    Municipality or borough (alcaldía) where the position is located.
+  </ParamField>
+
+  <ParamField body="empleoCargoComision" type="string">
+    Job title, position name, or commission held by the public servant.
+  </ParamField>
+
+  <ParamField body="nivelOrdenGobierno" type="string">
+    Order of government to which the position belongs (e.g. `"federal"`,
+    `"estatal"`, `"municipal"`).
+  </ParamField>
+
+  <ParamField body="nivelEmpleoCargoComision" type="string">
+    Hierarchical level of the employment or position within its institution.
+  </ParamField>
+</Expandable>
+
+### Real-Estate and Income Range Fields
+
+Range fields are expressed as a pair of `Min` / `Max` suffixed keys. Both are optional; you may supply only one bound. Values are coerced to `Number` by the gateway.
+
+#### `bienesInmuebles` Range Fields
+
+The following range fields, together with `formaAdquisicion`, are nested under
+`bienesInmuebles` in the forwarded query.
+
+<Expandable title="bienesInmuebles range fields">
+  <ParamField body="formaAdquisicion" type="string">
+    Method by which the property was acquired (e.g. `"compra"`, `"herencia"`,
+    `"donación"`). Exact values depend on the provider's catalogue.
+  </ParamField>
+
+  <ParamField body="superficieConstruccionMin" type="number">
+    Minimum building/construction area (square metres).
+  </ParamField>
+
+  <ParamField body="superficieConstruccionMax" type="number">
+    Maximum building/construction area (square metres).
+  </ParamField>
+
+  <ParamField body="superficieTerrenoMin" type="number">
+    Minimum land/plot area (square metres).
+  </ParamField>
+
+  <ParamField body="superficieTerrenoMax" type="number">
+    Maximum land/plot area (square metres).
+  </ParamField>
+
+  <ParamField body="valorAdquisicionMin" type="number">
+    Minimum acquisition value of the property (Mexican pesos).
+  </ParamField>
+
+  <ParamField body="valorAdquisicionMax" type="number">
+    Maximum acquisition value of the property (Mexican pesos).
+  </ParamField>
+</Expandable>
+
+#### Net Income Range
+
+<ParamField body="totalIngresosNetosMin" type="number">
+  Minimum net income (ingresos netos totales) in Mexican pesos. Mapped to a
+  top-level `totalIngresosNetos.min` field in the forwarded query.
+</ParamField>
+
+<ParamField body="totalIngresosNetosMax" type="number">
+  Maximum net income in Mexican pesos. Mapped to `totalIngresosNetos.max` in
+  the forwarded query.
+</ParamField>
+
+---
+
+## Sort Fields
+
+Pass sorting preferences in the `sort` object of the request body. Each key is a sortable field name and the value controls direction:
+
+| Value | Direction |
+|-------|-----------|
+| `1`   | Ascending |
+| `-1`  | Descending |
+
+If `sort` is absent, empty, or `null`, no sort instruction is forwarded to the provider.
+
+### Top-Level Sortable Fields
+
+| Field | Description |
+|-------|-------------|
+| `nombres` | Given names |
+| `primerApellido` | Paternal surname |
+| `segundoApellido` | Maternal surname |
+| `escolaridadNivel` | Education level |
+| `totalIngresosNetos` | Total net income |
+
+### `datosEmpleoCargoComision` Sortable Fields
+
+These are passed as flat keys on the `sort` object; the gateway nests them under `datosEmpleoCargoComision` automatically.
+
+| Field | Description |
+|-------|-------------|
+| `nombreEntePublico` | Public entity name |
+| `entidadFederativa` | Federal state |
+| `municipioAlcaldia` | Municipality / borough |
+| `empleoCargoComision` | Job title / position |
+| `nivelEmpleoCargoComision` | Employment level |
+| `nivelOrdenGobierno` | Government order level |
+
+### `bienesInmuebles` Sortable Fields
+
+These are passed as flat keys on the `sort` object; the gateway nests them under `bienesInmuebles` automatically.
+
+| Field | Description |
+|-------|-------------|
+| `superficieConstruccion` | Building area |
+| `superficieTerreno` | Land area |
+| `formaAdquisicion` | Acquisition method |
+| `valorAdquisicion` | Acquisition value |
+
+---
+
+## Complete Example Request
+
+```json
+{
+  "supplier_id": "EDOMEX",
+  "page": 1,
+  "pageSize": 20,
+  "query": {
+    "nombres": "María",
+    "entidadFederativa": "Estado de México",
+    "totalIngresosNetosMin": 50000
+  },
+  "sort": {
+    "primerApellido": 1,
+    "totalIngresosNetos": -1
+  }
+}
+```
+
+<Note>
+  `page` defaults to `1` and `pageSize` defaults to `10` when either field is
+  absent, `null`, or not a valid number. These defaults are applied in the route
+  handler after `createQuery` and `createOrder` have run.
+</Note>

@@ -1,0 +1,46 @@
+---
+title: "GET / — API Health Check and Version Info"
+sidebarTitle: "GET /"
+description: "GET / returns the API title and version. Use this endpoint to verify the service is running and to confirm the API version."
+---
+
+The root endpoint acts as a health check and version probe for the S1 Backend gateway. Sending a `GET` request to `/` confirms the service is live and returns the API's human-readable title alongside its version string. No authentication, request body, or query parameters are required.
+
+## Endpoint
+
+```
+GET /
+```
+
+## Request
+
+No authentication, query parameters, or request body are needed.
+
+<CodeGroup>
+```bash cURL
+curl http://localhost:3101/
+```
+</CodeGroup>
+
+## Response
+
+Returns HTTP `200 OK` with a JSON object containing the API title and version.
+
+```json Example Response
+{
+  "title": "API del Sistema 1",
+  "version": "1.0"
+}
+```
+
+<ResponseField name="title" type="string">
+  Human-readable name of the API. Always `"API del Sistema 1"`.
+</ResponseField>
+
+<ResponseField name="version" type="string">
+  Current version of the API. Currently `"1.0"`.
+</ResponseField>
+
+<Note>
+  This endpoint is intended as a lightweight liveness probe. If you receive a `200 OK` response with the expected JSON body, the gateway is running and ready to serve requests.
+</Note>

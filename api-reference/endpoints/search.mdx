@@ -1,0 +1,262 @@
+---
+title: "POST /v1/search — Paginated Asset Declaration Search"
+sidebarTitle: "POST /v1/search"
+description: "POST /v1/search queries a single provider for asset declaration records with full-text, field-level, and range filters plus sorting and pagination."
+---
+
+The `/v1/search` endpoint is the primary way to retrieve asset declaration records from the PDN. Unlike `/v1/summary`, which fans out to multiple providers, this endpoint routes to exactly one provider identified by `supplier_id` and returns the full paginated record payload that provider returns. The gateway normalises your request through two middleware stages — `createQuery` and `createOrder` — that map flat input fields to the nested structure expected by upstream providers before forwarding the request.
+
+## Endpoint
+
+```
+POST /v1/search
+Content-Type: application/json
+```
+
+## Request Body
+
+### Required Fields
+
+<ParamField body="supplier_id" type="string" required>
+  Identifies the target data provider. Must match a `supplier_id` value from `GET /v1/providers`. The request fails with HTTP 500 if this field is missing or does not match any configured provider.
+</ParamField>
+
+### Pagination Fields
+
+<ParamField body="page" type="number">
+  Page number to retrieve. Defaults to `1` if omitted, `null`, or non-numeric.
+</ParamField>
+
+<ParamField body="pageSize" type="number">
+  Number of records per page. Defaults to `10` if omitted, `null`, or non-numeric.
+</ParamField>
+
+### Query Filters
+
+All filter fields are passed inside a `query` object. Omitting the `query` object (or passing an empty object) returns all records subject only to pagination.
+
+<ParamField body="query" type="object">
+  An object containing one or more filter criteria. All fields are optional. Empty strings, `null`, and the string `"0"` are treated as absent.
+
+  <Expandable title="query fields">
+    <ParamField body="id" type="string">
+      Filter by the unique record ID assigned by the upstream provider.
+    </ParamField>
+
+    <ParamField body="nombres" type="string">
+      Filter by the given names of the public servant.
+    </ParamField>
+
+    <ParamField body="primerApellido" type="string">
+      Filter by the public servant's first (paternal) surname.
+    </ParamField>
+
+    <ParamField body="segundoApellido" type="string">
+      Filter by the public servant's second (maternal) surname.
+    </ParamField>
+
+    <ParamField body="escolaridadNivel" type="string">
+      Filter by the education level (`escolaridadNivel`) of the public servant.
+    </ParamField>
+
+    <ParamField body="formaAdquisicion" type="string">
+      Filter by the method of acquisition of real estate assets. Internally mapped to `bienesInmuebles.formaAdquisicion` in the upstream query.
+    </ParamField>
+
+    **Employment fields** — mapped internally to `datosEmpleoCargoComision`:
+
+    <ParamField body="nombreEntePublico" type="string">
+      Name of the public entity where the servant is employed.
+    </ParamField>
+
+    <ParamField body="entidadFederativa" type="string">
+      Federal entity (state) of employment.
+    </ParamField>
+
+    <ParamField body="municipioAlcaldia" type="string">
+      Municipality or borough of employment.
+    </ParamField>
+
+    <ParamField body="empleoCargoComision" type="string">
+      Position or commission title held by the public servant.
+    </ParamField>
+
+    <ParamField body="nivelOrdenGobierno" type="string">
+      Government order level of the employment (e.g., federal, state, municipal).
+    </ParamField>
+
+    <ParamField body="nivelEmpleoCargoComision" type="string">
+      Employment or commission rank level.
+    </ParamField>
+
+    **Range fields** — provide `Min` and/or `Max` suffixed variants for numeric range filtering. Internally mapped to `bienesInmuebles.*` except `totalIngresosNetos`:
+
+    <ParamField body="superficieConstruccionMin" type="number">
+      Minimum built surface area of real estate (square metres).
+    </ParamField>
+
+    <ParamField body="superficieConstruccionMax" type="number">
+      Maximum built surface area of real estate (square metres).
+    </ParamField>
+
+    <ParamField body="superficieTerrenoMin" type="number">
+      Minimum land surface area of real estate (square metres).
+    </ParamField>
+
+    <ParamField body="superficieTerrenoMax" type="number">
+      Maximum land surface area of real estate (square metres).
+    </ParamField>
+
+    <ParamField body="valorAdquisicionMin" type="number">
+      Minimum acquisition value of real estate assets.
+    </ParamField>
+
+    <ParamField body="valorAdquisicionMax" type="number">
+      Maximum acquisition value of real estate assets.
+    </ParamField>
+
+    <ParamField body="totalIngresosNetosMin" type="number">
+      Minimum total net income of the public servant. Mapped directly to `totalIngresosNetos.min`.
+    </ParamField>
+
+    <ParamField body="totalIngresosNetosMax" type="number">
+      Maximum total net income of the public servant. Mapped directly to `totalIngresosNetos.max`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Sort Options
+
+<ParamField body="sort" type="object">
+  An object specifying sort direction for one or more fields. Use `1` for ascending and `-1` for descending. Omitting this object returns results in the provider's default order.
+
+  <Expandable title="sort fields">
+    **Top-level sortable fields:**
+
+    <ParamField body="nombres" type="number">
+      Sort by given names. `1` = ascending, `-1` = descending.
+    </ParamField>
+
+    <ParamField body="primerApellido" type="number">
+      Sort by first surname.
+    </ParamField>
+
+    <ParamField body="segundoApellido" type="number">
+      Sort by second surname.
+    </ParamField>
+
+    <ParamField body="escolaridadNivel" type="number">
+      Sort by education level.
+    </ParamField>
+
+    <ParamField body="totalIngresosNetos" type="number">
+      Sort by total net income.
+    </ParamField>
+
+    **Employment sortable fields** — mapped internally to `datosEmpleoCargoComision`:
+
+    <ParamField body="nombreEntePublico" type="number">
+      Sort by the name of the employing public entity.
+    </ParamField>
+
+    <ParamField body="entidadFederativa" type="number">
+      Sort by federal entity (state).
+    </ParamField>
+
+    <ParamField body="municipioAlcaldia" type="number">
+      Sort by municipality or borough.
+    </ParamField>
+
+    <ParamField body="empleoCargoComision" type="number">
+      Sort by position or commission title.
+    </ParamField>
+
+    <ParamField body="nivelEmpleoCargoComision" type="number">
+      Sort by employment rank level.
+    </ParamField>
+
+    <ParamField body="nivelOrdenGobierno" type="number">
+      Sort by government order level.
+    </ParamField>
+
+    **Real estate sortable fields** — mapped internally to `bienesInmuebles`:
+
+    <ParamField body="superficieConstruccion" type="number">
+      Sort by built surface area.
+    </ParamField>
+
+    <ParamField body="superficieTerreno" type="number">
+      Sort by land surface area.
+    </ParamField>
+
+    <ParamField body="formaAdquisicion" type="number">
+      Sort by method of acquisition.
+    </ParamField>
+
+    <ParamField body="valorAdquisicion" type="number">
+      Sort by acquisition value.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Example Request
+
+<CodeGroup>
+```bash cURL
+curl -X POST http://localhost:3101/v1/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "supplier_id": "EDOMEX",
+    "page": 1,
+    "pageSize": 10,
+    "query": {
+      "nombres": "Juan",
+      "primerApellido": "García"
+    },
+    "sort": {
+      "primerApellido": 1
+    }
+  }'
+```
+
+```json Request Body
+{
+  "supplier_id": "EDOMEX",
+  "page": 1,
+  "pageSize": 10,
+  "query": {
+    "nombres": "Juan",
+    "primerApellido": "García"
+  },
+  "sort": {
+    "primerApellido": 1
+  }
+}
+```
+</CodeGroup>
+
+## Response
+
+On success, the gateway returns HTTP `200 OK` with the provider's full response payload passed through. The response is enriched with `supplier_id`, `supplier_name`, `levels`, and `endpoint_type` by the upstream fetch layer.
+
+## Error Responses
+
+<Warning>
+  Both error conditions below return HTTP `500`. Ensure `supplier_id` is always provided and matches a value from `GET /v1/providers` before calling this endpoint.
+</Warning>
+
+**Missing `supplier_id`:**
+
+```json HTTP 500
+{
+  "error": "Debe proporcionar un proveedor de información"
+}
+```
+
+**`supplier_id` not found in configured providers:**
+
+```json HTTP 500
+{
+  "error": "Proveedor de información no disponible"
+}
+```

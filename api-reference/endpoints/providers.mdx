@@ -1,0 +1,58 @@
+---
+title: "GET /v1/providers — List All Data Providers"
+sidebarTitle: "GET /v1/providers"
+description: "GET /v1/providers returns all configured data suppliers with their IDs, names, government levels, and status. Use supplier_id values in search requests."
+---
+
+The `/v1/providers` endpoint returns the full list of data suppliers (providers) that the gateway has been configured to query. Each provider entry is loaded from the internal `endpoints.json` configuration file, but only safe metadata fields are exposed — sensitive connection details such as credentials, token URLs, and upstream endpoint URLs are never included in the response. The `supplier_id` values returned here are the identifiers you pass to `/v1/search` and `/v1/summary` to target a specific provider.
+
+## Endpoint
+
+```
+GET /v1/providers
+```
+
+## Request
+
+No authentication, query parameters, or request body are required.
+
+<CodeGroup>
+```bash cURL
+curl http://localhost:3101/v1/providers
+```
+</CodeGroup>
+
+## Response
+
+Returns HTTP `200 OK` with a JSON array. Each element represents one configured data provider.
+
+```json Example Response
+[
+  {
+    "supplier_id": "EDOMEX",
+    "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
+    "levels": ["estatal"],
+    "status": null
+  }
+]
+```
+
+<ResponseField name="supplier_id" type="string">
+  Unique identifier for the data provider. Use this value as the `supplier_id` field in `/v1/search` requests and as the `institucion.supplier_id` field in `/v1/summary` requests.
+</ResponseField>
+
+<ResponseField name="supplier_name" type="string">
+  Full human-readable name of the institution or anti-corruption system entity that operates this data provider.
+</ResponseField>
+
+<ResponseField name="levels" type="array of strings">
+  Government levels this provider belongs to. Possible values are `"federal"`, `"estatal"`, and `"municipal"`. Used by `/v1/summary` to filter providers by the `nivel_gobierno` field.
+</ResponseField>
+
+<ResponseField name="status" type="string | null">
+  Optional operational status of the provider. May be `null` if no status has been configured.
+</ResponseField>
+
+<Note>
+  Sensitive connection details present in the internal configuration — including `username`, `password`, `client_id`, `client_secret`, `token_url`, and `url` — are never included in the response. Only the four metadata fields listed above are returned.
+</Note>

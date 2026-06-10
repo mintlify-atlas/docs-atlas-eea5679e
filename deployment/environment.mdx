@@ -1,0 +1,87 @@
+---
+title: "Environment Variables for S1 Backend Configuration"
+sidebarTitle: "Environment"
+description: "S1 Backend reads its configuration from environment variables and endpoints.json. This page covers all supported variables and how to supply them."
+---
+
+S1 Backend uses [`dotenv`](https://github.com/motdotla/dotenv) to load environment variables from a `.env` file at startup. Only one environment variable is required to run the server; all provider OAuth credentials are stored separately in `endpoints.json` and are never placed in `.env`. This separation keeps sensitive credentials out of process environment listings while still allowing easy per-environment configuration.
+
+---
+
+## Supported Variables
+
+<ParamField path="PORT" type="number" default="3000">
+  The TCP port the HTTP server listens on. Defined in `bin/www` as `process.env.PORT || '3000'`. The provided `.env.example` sets this to `3101`, which is the conventional port used across the PDN DEMOS deployment.
+</ParamField>
+
+---
+
+## Setting Up .env
+
+<Steps>
+  <Step title="Copy the example file">
+    The repository ships a `.env.example` that contains every supported variable with safe default values. Copy it to create your local configuration file:
+
+    ```bash
+    cp .env.example .env
+    ```
+  </Step>
+
+  <Step title="Edit the values">
+    Open `.env` in your editor and adjust the port if needed:
+
+    ```bash .env
+    PORT=3101
+    ```
+
+    Save the file. `dotenv` will load it automatically the next time the server starts.
+  </Step>
+</Steps>
+
+<Warning>
+  Both `.env` and `endpoints.json` are listed in `.gitignore` and must **never** be committed to version control. They contain deployment-specific settings and, in the case of `endpoints.json`, sensitive OAuth credentials. Committing either file risks exposing credentials in your repository history.
+</Warning>
+
+---
+
+## Docker and Environment Variables
+
+When running S1 Backend with Docker Compose, the `${PORT}` placeholder in `docker-compose.yml` is resolved from the shell environment or a `.env` file located next to `docker-compose.yml` at **Docker Compose runtime** — not from the `.env` file inside the project that `dotenv` reads at Node.js startup.
+
+```yaml docker-compose.yml (port mapping excerpt)
+ports:
+  - ${PORT}:${PORT}
+```
+
+Both the host-side and container-side ports use the same variable, so the mapping is always symmetric. You can supply the value in either of two ways:
+
+<CodeGroup>
+
+```bash Inline shell variable
+PORT=3101 docker-compose up -d
+```
+
+```bash .env file (project root)
+# .env
+PORT=3101
+```
+
+</CodeGroup>
+
+Docker Compose automatically reads a `.env` file from the directory where `docker-compose.yml` lives, so placing `PORT=3101` there means you do not need to prefix every `docker-compose` command with the variable.
+
+<Note>
+  The same `.env` file that Docker Compose reads for variable substitution is also picked up by `dotenv` inside the Node.js process when the container starts, because `bin/www` calls `require('dotenv').config()` unconditionally. A single `.env` file therefore configures both layers.
+</Note>
+
+---
+
+## Provider Credentials
+
+OAuth credentials for each PDN data provider — including `username`, `password`, `client_id`, `client_secret`, and `token_url` — are stored in `endpoints.json`, **not** in `.env`. Keeping credentials out of environment variables prevents them from appearing in process listings, Docker inspect output, or CI logs.
+
+See [Configuration](/configuration) for the full `endpoints.json` schema, including all required fields and an annotated example.
+
+<Tip>
+  In production environments, consider storing `endpoints.json` using a secrets manager (such as AWS Secrets Manager, HashiCorp Vault, or Azure Key Vault) or [Docker secrets](https://docs.docker.com/engine/swarm/secrets/), and injecting the file into the container at runtime rather than baking it into the image. This ensures credentials are rotatable without rebuilding the Docker image and are never stored on disk unencrypted.
+</Tip>

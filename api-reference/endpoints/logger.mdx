@@ -1,0 +1,72 @@
+---
+title: "POST /v1/logger — Ingest Client-Side Log Events"
+sidebarTitle: "POST /v1/logger"
+description: "POST /v1/logger accepts an array of log entries from front-end clients and writes them server-side using log4js at the appropriate severity level."
+---
+
+The `/v1/logger` endpoint allows front-end applications to forward log events to the server so that they appear in the server-side log stream managed by log4js. This is useful when client-side errors or important user actions need to be captured alongside server logs for unified observability. Each entry in the request array is dispatched to the appropriate log4js method based on its `level` field. Currently supported severity levels are `"error"` and `"info"`. Any unrecognised level values fall through to `logger.info()`.
+
+## Endpoint
+
+```
+POST /v1/logger
+Content-Type: application/json
+```
+
+## Request Body
+
+<ParamField body="logs" type="array" required>
+  An array of log event objects to be written to the server-side log stream. Each object in the array must include a `level` field. All other fields present in the object are logged as-is alongside the level.
+
+  <Expandable title="Log event object fields">
+    <ParamField body="level" type="string" required>
+      Severity level of the log entry. Accepted values: `"error"` or `"info"`. Any other value is treated as `"info"`.
+    </ParamField>
+
+    <ParamField body="message" type="string">
+      Human-readable description of the event. Recommended but not enforced — any additional fields you include are logged verbatim.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Example Request
+
+<CodeGroup>
+```bash cURL
+curl -X POST http://localhost:3101/v1/logger \
+  -H "Content-Type: application/json" \
+  -d '{
+    "logs": [
+      { "level": "error", "message": "Failed to load resource", "url": "/v1/search" },
+      { "level": "info", "message": "User performed search", "supplier_id": "EDOMEX" }
+    ]
+  }'
+```
+
+```json Request Body
+{
+  "logs": [
+    { "level": "error", "message": "Failed to load resource", "url": "/v1/search" },
+    { "level": "info", "message": "User performed search", "supplier_id": "EDOMEX" }
+  ]
+}
+```
+</CodeGroup>
+
+## Response
+
+Always returns HTTP `200 OK` with a fixed confirmation object once all log entries have been written.
+
+```json Response
+{
+  "msj": "ok"
+}
+```
+
+<ResponseField name="msj" type="string">
+  Confirmation string. Always `"ok"`.
+</ResponseField>
+
+<Note>
+  Unrecognised `level` values (anything other than `"error"` or `"info"`) fall through to `logger.info()` — they are never silently dropped. Individual log entries do not cause the request to fail; the endpoint always returns `200 OK` with `{"msj": "ok"}` as long as the `logs` array is present and iterable.
+</Note>

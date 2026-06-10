@@ -1,0 +1,261 @@
+---
+title: "API Response Shapes for S1 Backend Endpoints"
+sidebarTitle: "Responses"
+description: "Documents the JSON response structures returned by S1 Backend endpoints, including provider-enriched search results and per-provider summary objects."
+---
+
+S1 Backend proxies and enriches responses from provider APIs. The gateway adds metadata fields — `supplier_name`, `supplier_id`, `levels`, and `endpoint_type` — to every successful search response, and normalises errors into a consistent shape. This page documents the response structure for each endpoint.
+
+<Note>
+  Provider-level errors in `POST /v1/summary` are returned **inline** within the
+  response array with HTTP status `200`. Gateway-level errors (for example, a
+  missing or unknown `supplier_id` in `POST /v1/search`) use HTTP status `500`.
+</Note>
+
+---
+
+## GET / Response
+
+A simple liveness and version response returned when the root path is requested.
+
+```json
+{
+  "title": "API del Sistema 1",
+  "version": "1.0"
+}
+```
+
+<ResponseField name="title" type="string">
+  Human-readable API name. Always `"API del Sistema 1"`.
+</ResponseField>
+
+<ResponseField name="version" type="string">
+  Current API version string. Currently `"1.0"`.
+</ResponseField>
+
+---
+
+## GET /v1/providers Response
+
+Returns an array of provider metadata objects — one entry per configured provider in `endpoints.json`. Credentials and internal URLs are never included.
+
+```json
+[
+  {
+    "supplier_id": "EDOMEX",
+    "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
+    "levels": ["estatal"],
+    "status": "active"
+  }
+]
+```
+
+<ResponseField name="supplier_id" type="string">
+  Unique provider identifier (sourced from `endpoints.json`).
+</ResponseField>
+
+<ResponseField name="supplier_name" type="string">
+  Full official name of the government institution.
+</ResponseField>
+
+<ResponseField name="levels" type="array of strings">
+  Jurisdictional scope tags for this provider (e.g. `"federal"`, `"estatal"`,
+  `"municipal"`).
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Provider availability status as recorded in `endpoints.json`. The gateway
+  surfaces this field as-is; it is not computed at request time.
+</ResponseField>
+
+---
+
+## POST /v1/summary Response
+
+Returns an array — one item per provider that was queried. Items are the resolved results of concurrent `fetchData` calls; a provider that fails will have an error item rather than a success item. The overall HTTP status is always `200` as long as the gateway itself is healthy.
+
+### Success Item
+
+Returned when `fetchData` resolves without error for a given provider.
+
+```json
+{
+  "supplier_id": "EDOMEX",
+  "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
+  "levels": ["estatal"],
+  "pagination": {
+    "totalRows": 142,
+    "page": 1,
+    "pageSize": 1
+  },
+  "results": [{ "...": "..." }]
+}
+```
+
+<ResponseField name="supplier_id" type="string">
+  Unique provider identifier.
+</ResponseField>
+
+<ResponseField name="supplier_name" type="string">
+  Full official name of the government institution.
+</ResponseField>
+
+<ResponseField name="levels" type="array of strings">
+  Jurisdictional scope tags from the provider's configuration.
+</ResponseField>
+
+<ResponseField name="pagination" type="object">
+  Pagination metadata forwarded from the provider's own response. Typically
+  contains `totalRows`, `page`, and `pageSize`, but the exact shape depends on
+  the provider implementation.
+</ResponseField>
+
+<ResponseField name="results" type="array">
+  Matching declaration records returned by the provider for this summary query.
+  For `/v1/summary` the gateway always requests `pageSize: 1`, so this array
+  will typically contain at most one record.
+</ResponseField>
+
+### Error Item
+
+Returned when `fetchData` rejects or throws for a given provider. The overall
+HTTP response is still `200`; consumers must check for the presence of the
+`error` field to detect per-provider failures.
+
+```json
+{
+  "supplier_id": "EDOMEX",
+  "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
+  "levels": ["estatal"],
+  "error": "Algo salió mal.",
+  "totalRows": "No disponible"
+}
+```
+
+<ResponseField name="supplier_id" type="string">
+  Unique provider identifier.
+</ResponseField>
+
+<ResponseField name="supplier_name" type="string">
+  Full official name of the government institution.
+</ResponseField>
+
+<ResponseField name="levels" type="array of strings">
+  Jurisdictional scope tags from the provider's configuration.
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  Human-readable error message. Always `"Algo salió mal."` for summary-level
+  provider failures.
+</ResponseField>
+
+<ResponseField name="totalRows" type="string">
+  Sentinel value indicating the count is unavailable. Always
+  `"No disponible"` when an error occurred.
+</ResponseField>
+
+---
+
+## POST /v1/search Response
+
+For a successful search, the gateway returns the provider's response body
+enriched with the following four metadata fields added by `fetchData` in
+`rest_data.js`.
+
+```json
+{
+  "pagination": {
+    "totalRows": 38,
+    "page": 1,
+    "pageSize": 20
+  },
+  "results": [{ "...": "..." }],
+  "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
+  "supplier_id": "EDOMEX",
+  "levels": ["estatal"],
+  "endpoint_type": "REST"
+}
+```
+
+<ResponseField name="supplier_name" type="string">
+  Full official name of the government institution that provided the data.
+</ResponseField>
+
+<ResponseField name="supplier_id" type="string">
+  Unique provider identifier.
+</ResponseField>
+
+<ResponseField name="levels" type="array of strings">
+  Jurisdictional scope tags from the provider's `endpoints.json` entry.
+</ResponseField>
+
+<ResponseField name="endpoint_type" type="string">
+  Protocol type of the provider endpoint, taken from the `type` field in
+  `endpoints.json`. Currently always `"REST"`.
+</ResponseField>
+
+### Provider-Level Error Response
+
+When the provider returns a response body that contains a `code` field (indicating an application-level error), `fetchData` returns an error object instead of the raw provider data.
+
+```json
+{
+  "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
+  "supplier_id": "EDOMEX",
+  "levels": ["estatal"],
+  "endpoint_type": "REST",
+  "error": {
+    "code": 404,
+    "message": "Not found"
+  }
+}
+```
+
+<ResponseField name="error" type="object">
+  Present when the provider signals an application error via a `code` field in
+  its response body.
+
+  <Expandable title="error fields">
+    <ResponseField name="error.code" type="number">
+      The error code returned by the provider (e.g. `404`, `500`).
+    </ResponseField>
+
+    <ResponseField name="error.message" type="string">
+      Human-readable error description returned by the provider.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Gateway-Level HTTP 500 Errors
+
+These errors are returned directly by the gateway before a provider is contacted,
+when the request itself is invalid.
+
+**Missing `supplier_id`** — returned when `supplier_id` is not present in the
+request body:
+
+```json
+{ "error": "Debe proporcionar un proveedor de información" }
+```
+
+**Unknown `supplier_id`** — returned when no entry in `endpoints.json` matches
+the supplied `supplier_id`:
+
+```json
+{ "error": "Proveedor de información no disponible" }
+```
+
+---
+
+## POST /v1/logger Response
+
+The logger endpoint accepts an array of client-side log entries and writes them
+to the server log. It always responds with HTTP `200`.
+
+```json
+{ "msj": "ok" }
+```
+
+<ResponseField name="msj" type="string">
+  Acknowledgement string. Always `"ok"` when the log entries were accepted.
+</ResponseField>
