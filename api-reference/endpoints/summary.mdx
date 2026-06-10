@@ -1,7 +1,7 @@
 ---
-title: "POST /v1/summary — Multi-Provider Record Count"
-sidebarTitle: "POST /v1/summary"
-description: "POST /v1/summary fans queries out to all matching providers in parallel and returns record counts and pagination metadata per provider. Supports filtering by government level or institution."
+title: "POST /v1/summary — Query Record Counts Across Providers"
+sidebarTitle: "Summary"
+description: "POST /v1/summary queries matching providers in parallel and returns per-provider record counts and pagination. Filter by government level or institution."
 ---
 
 The `/v1/summary` endpoint fans a query out to all matching providers simultaneously and returns a summary of how many records each provider holds for the given search criteria. Because the gateway issues all upstream requests in parallel via `Promise.all`, response time is bounded by the slowest individual provider rather than the sum of all providers. This endpoint is designed for displaying aggregate totals across the federation — for example, showing how many asset declaration records each state-level system holds for a given public servant's name. Each upstream call uses `page=1` and `pageSize=1` internally so that only record counts (pagination metadata) are returned, not full record payloads.
@@ -55,7 +55,7 @@ When choosing which providers to query, the endpoint applies the following prior
 2. **`nivel_gobierno`** — if present (and `institucion` is absent), only providers whose `levels` array includes the specified value are queried.
 3. **No filter** — if neither field is provided, all configured providers are queried.
 
-The internal upstream query always uses `page=1` and `pageSize=1` (summary mode). Name filters (`nombres`, `primerApellido`, `segundoApellido`) are forwarded to every selected provider.
+The internal upstream query always uses `page=1` and `pageSize=1` (summary mode). Name filters (`nombres`, `primerApellido`, `segundoApellido`) are forwarded to every selected provider. Empty strings, `null`, and `undefined` name filter values are ignored.
 
 ## Example Request
 
@@ -156,3 +156,17 @@ When an individual upstream provider fails, its entry in the response array is r
 <Note>
   Provider-level errors are returned **inline** within the response array — they do not cause the gateway to return an HTTP 500. The outer HTTP response is always `200 OK` as long as the gateway itself is healthy. Callers should inspect each array element for the presence of an `error` field to detect individual provider failures.
 </Note>
+
+## Error Responses
+
+If the gateway itself encounters an unexpected failure after dispatching all upstream requests, it returns HTTP `500`.
+
+```json HTTP 500
+{
+  "error": "Algo salio mal..."
+}
+```
+
+<Warning>
+  Note the deliberate lack of accent in `"Algo salio mal..."` — this is the verbatim string returned by the gateway's outer error handler and differs from the per-provider inline error `"Algo salió mal."` (which carries an accent). HTTP 500 from this endpoint is rare; most provider failures are surfaced inline within the `200 OK` response array.
+</Warning>

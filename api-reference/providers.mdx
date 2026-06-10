@@ -1,7 +1,7 @@
 ---
 title: "Data Providers: Understanding S1 Backend Suppliers"
 sidebarTitle: "Providers"
-description: "S1 Backend federates queries across multiple government data suppliers. Learn how providers are identified, filtered by government level, and used in requests."
+description: "S1 Backend federates queries across multiple government data suppliers. Learn how providers are identified, filtered by level, and used in requests."
 ---
 
 A *provider* (or supplier) is a government institution that independently hosts asset declaration data in a PDN-compatible REST API. S1 Backend connects to one or more providers defined in `endpoints.json`. Each provider has a unique `supplier_id` that callers use when targeting a specific provider in search and summary requests.
@@ -113,7 +113,8 @@ The typical client flow is to fetch the provider list first, pick a `supplier_id
   {
     "supplier_id": "EDOMEX",
     "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
-    "levels": ["estatal"]
+    "levels": ["estatal"],
+    "status": null
   }
 ]
 ```

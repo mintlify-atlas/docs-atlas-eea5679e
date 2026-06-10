@@ -1,10 +1,10 @@
 ---
-title: "Deploy S1 Backend with Docker and Docker Compose"
+title: "Deploying S1 Backend with Docker and Docker Compose"
 sidebarTitle: "Docker"
 description: "Build and run S1 Backend as a Docker container using the included Dockerfile and Docker Compose configuration for production deployments."
 ---
 
-Docker is the recommended way to run S1 Backend in production. The repository ships a `Dockerfile` based on `node:12-alpine` and a Docker Compose file that wires the service into an external Docker network named `DEMOSPDN`. Together they provide a reproducible, self-contained deployment with a single `docker-compose up` command.
+Docker is the recommended way to run S1 Backend in production. The repository ships a `dockerfile` based on `node:12-alpine` and a Docker Compose file that wires the service into an external Docker network named `DEMOSPDN`. Together they provide a reproducible, self-contained deployment with a single `docker-compose up` command.
 
 ## Prerequisites
 
@@ -22,11 +22,11 @@ Before deploying, make sure you have the following in place:
 
 ## Building the Image
 
-The `Dockerfile` at the project root defines a single-stage build on top of the official Node.js 12 Alpine image. It installs dependencies with Yarn, cleans the cache, and exposes the port declared by the `PORT` environment variable.
+The `dockerfile` at the project root defines a single-stage build on top of the official Node.js 12 Alpine image. It installs dependencies with Yarn, cleans the cache, and exposes the port declared by the `PORT` environment variable.
 
 <CodeGroup>
 
-```dockerfile Dockerfile
+```dockerfile dockerfile
 FROM node:12-alpine
 MAINTAINER Sergio Rodríguez <sergio.rdzsg@gmail.com>
 ADD . /pdn_s1_backend
@@ -40,18 +40,19 @@ CMD ["yarn", "start"]
 
 </CodeGroup>
 
-To build the image manually, run the following command from the project root, substituting your desired port number:
+To build the image manually, run the following command from the project root:
 
 ```bash
-docker build \
-  --build-arg PORT=3101 \
-  -t pdn-s1-backend:latest \
-  .
+docker build -t pdn-s1-backend:latest .
 ```
 
 <Note>
-  The `Dockerfile` is based on `node:12-alpine` to keep the image footprint small. The `PORT` environment variable must be available at both **build time** (for the `EXPOSE` instruction) and **runtime** (for `bin/www` to bind the HTTP server). When using Docker Compose, the variable is read from your shell environment or a `.env` file automatically.
+  The `dockerfile` is based on `node:12-alpine` to keep the image footprint small. `PORT` is a **runtime** environment variable — it is read by `bin/www` when the Node.js process starts (`process.env.PORT || '3000'`). Because the Dockerfile declares no `ARG PORT`, the `EXPOSE ${PORT}` line does not resolve to a specific port number at build time; port exposure is effectively handled by the Docker Compose `ports` mapping at runtime. When using Docker Compose, `PORT` is read from your shell environment or a `.env` file automatically.
 </Note>
+
+<Warning>
+  The `docker-compose.yml` file references `dockerfile: Dockerfile` (capital D), but the actual file in the repository is named `dockerfile` (all lowercase). On case-sensitive filesystems (Linux), this mismatch will cause `docker-compose build` to fail. Rename the file to `Dockerfile` on your host, or update the `dockerfile:` key in `docker-compose.yml` to match the lowercase name.
+</Warning>
 
 ---
 
@@ -162,7 +163,7 @@ This stops and removes the containers. The `DEMOSPDN` network is external, so Do
     PORT=3101 docker-compose up -d
     ```
 
-    Docker Compose will build the `pdn-s1-backend` image and start the `api` container in the background.
+    Docker Compose will build the image and start the `api` container in the background.
   </Step>
 
   <Step title="Verify the API is healthy">

@@ -137,7 +137,7 @@ The token request is a `POST` to the provider's `token_url` with:
 
 - **Body** (URL-encoded via `qs.stringify`):
 
-  ```
+  ```text
   grant_type=password
   username=<username>
   password=<password>
@@ -149,7 +149,7 @@ The token request is a `POST` to the provider's `token_url` with:
 
 On a successful response the gateway extracts `access_token` from the JSON body and attaches it as a `Bearer` token to the subsequent `POST` request sent to the provider's `url`.
 
-```
+```text
 getToken(endpoint)
   │
   ├─ POST {token_url}

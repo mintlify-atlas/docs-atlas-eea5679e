@@ -1,7 +1,7 @@
 ---
-title: "Get Started with S1 Backend in 5 Minutes"
+title: "Run S1 Backend Locally and Make Your First API Call"
 sidebarTitle: "Quickstart"
-description: "Clone the S1 Backend repository, configure your endpoints.json and .env, and make your first API call in five steps."
+description: "Clone the S1 Backend repository, install dependencies, configure endpoints.json and .env, start the Express server, and make your first API call."
 ---
 
 This guide walks you through everything needed to run S1 Backend on your local machine and issue your first successful API calls. By the end you will have the Express server running, the provider registry configured, and a working `GET /` health-check response in your terminal.
@@ -105,11 +105,7 @@ This guide walks you through everything needed to run S1 Backend on your local m
 
     </CodeGroup>
 
-    Both commands launch `bin/www`, which reads `PORT` from your `.env` file. You should see output similar to:
-
-    ```
-    [INFO] rest_data.js - Server running...
-    ```
+    Both commands launch `bin/www`, which reads `PORT` from your `.env` file. The process starts silently — there is no startup banner. Once the server is ready it listens for incoming connections on the configured port.
 
     The server listens on `http://localhost:3101` (or whichever port you set). If no `PORT` is defined in `.env`, it falls back to `http://localhost:3000`.
   </Step>
@@ -145,11 +141,14 @@ This guide walks you through everything needed to run S1 Backend on your local m
       {
         "supplier_id": "EDOMEX",
         "supplier_name": "Secretaría Ejecutiva del Sistema Estatal Anticorrupción del Estado México",
-        "levels": ["estatal"],
-        "status": undefined
+        "levels": ["estatal"]
       }
     ]
     ```
+
+    <Note>
+      The `status` field is read from each provider's entry in `endpoints.json`. Because the example file does not include a `status` value, the field is omitted from the serialized JSON response.
+    </Note>
 
     <Note>
       Fill in the `url`, `token_url`, `username`, `password`, `client_id`, and `client_secret` fields in `endpoints.json` with real provider details before calling `/v1/summary` or `/v1/search`. See the [Configuration guide](/configuration) for the full field reference.

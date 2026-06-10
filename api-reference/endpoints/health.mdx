@@ -1,7 +1,7 @@
 ---
-title: "GET / — API Health Check and Version Info"
-sidebarTitle: "GET /"
-description: "GET / returns the API title and version. Use this endpoint to verify the service is running and to confirm the API version."
+title: "GET / — Gateway Liveness Check and API Version Probe"
+sidebarTitle: "Health Check"
+description: "GET / confirms the S1 Backend gateway is live and returns the API title and version string. No authentication or parameters are required."
 ---
 
 The root endpoint acts as a health check and version probe for the S1 Backend gateway. Sending a `GET` request to `/` confirms the service is live and returns the API's human-readable title alongside its version string. No authentication, request body, or query parameters are required.

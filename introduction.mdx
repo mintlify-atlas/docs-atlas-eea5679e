@@ -1,5 +1,5 @@
 ---
-title: "S1 Backend: REST API Gateway for PDN Sistema 1"
+title: "S1 Backend: Express API Gateway for Mexico's PDN Sistema 1"
 sidebarTitle: "Introduction"
 description: "S1 Backend is a Node.js/Express gateway that federates asset declaration queries across multiple government data providers for Mexico's PDN."
 ---
@@ -57,7 +57,7 @@ S1 Backend exposes five routes:
 
 The diagram below traces the life of a `/v1/summary` request end-to-end:
 
-```
+```text
 Client
   │
   │  POST /v1/summary  { nivel_gobierno: "estatal", nombres: "Juan" }
